@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import Drawer from "@mui/material/Drawer";
 import Box from "@mui/material/Box";
@@ -17,10 +18,11 @@ import TableRow from "@mui/material/TableRow";
 import TableCell from "@mui/material/TableCell";
 import Divider from "@mui/material/Divider";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
+import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import StatusChip from "@/components/StatusChip";
 import NoteFeed from "@/components/NoteFeed";
 import RefundWizard from "@/components/RefundWizard";
-import { ErrorAlert, Money, Mono, SkeletonLines, fmtDateTime } from "@/components/common";
+import { Code, ErrorAlert, Money, Mono, SkeletonLines, fmtDateTime } from "@/components/common";
 import { api, refundLabel, type OrderDetail } from "@/lib/api";
 import { formatCents } from "@/lib/currency";
 
@@ -30,7 +32,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   return (
     <Box component="section" aria-label={title}>
       <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-        <Typography variant="h3" component="h3" sx={{ flexGrow: 1 }}>{title}</Typography>
+        <Typography variant="overline" color="text.secondary" component="h3" sx={{ flexGrow: 1 }}>{title}</Typography>
         {action}
       </Stack>
       {children}
@@ -54,11 +56,11 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
       open={!!orderId}
       onClose={onClose}
       transitionDuration={{ enter: 250, exit: 200 }}
-      slotProps={{ paper: { sx: { width: { xs: "100%", sm: DRAWER_WIDTH } }, "aria-label": "Order details" } }}
+      slotProps={{ paper: { sx: { width: { xs: "100%", sm: DRAWER_WIDTH }, display: "flex", flexDirection: "column", overflow: "hidden" }, "aria-label": "Order details" } }}
     >
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start", px: 3, py: 2, borderBottom: 1, borderColor: "divider" }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start", px: 3, py: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h3" component="h2">{order ? `Order ${order.orderNumber}` : "Order"}</Typography>
+          <Typography variant="h2" component="h2">{order ? `Order ${order.orderNumber}` : "Order"}</Typography>
           {order ? (
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 0.75 }}>
               <StatusChip status={order.status} />
@@ -69,7 +71,7 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
         <IconButton onClick={onClose} aria-label="Close order details"><CloseOutlined /></IconButton>
       </Stack>
 
-      <Stack spacing={3} sx={{ px: 3, py: 2.5, overflowY: "auto" }}>
+      <Stack spacing={3} sx={{ px: 3, py: 2.5, overflowY: "auto", flexGrow: 1 }}>
         {error ? <ErrorAlert error={error} onRetry={() => refetch()} /> : null}
         {isLoading ? (
           <>
@@ -92,6 +94,15 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
                     </Typography>
                   </Box>
                 </Stack>
+                <Button
+                  component={Link}
+                  href={`/customers/${order.customer.id}`}
+                  size="small"
+                  endIcon={<ArrowForwardRounded fontSize="small" />}
+                  sx={{ mt: 1.5, ml: -0.75 }}
+                >
+                  View customer profile
+                </Button>
               </Card>
             </Section>
 
@@ -111,7 +122,7 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
                       <TableRow key={i.id}>
                         <TableCell>
                           {i.name}
-                          <Typography variant="caption" color="text.secondary" component="div"><Mono>{i.sku}</Mono></Typography>
+                          <Typography variant="caption" color="text.secondary" component="div"><Code>{i.sku}</Code></Typography>
                         </TableCell>
                         <TableCell align="right"><Mono>{i.quantity}</Mono></TableCell>
                         <TableCell align="right"><Money cents={i.unitPriceCents} /></TableCell>
@@ -127,14 +138,7 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
               </Card>
             </Section>
 
-            <Section
-              title="Refunds"
-              action={
-                <Button variant="outlined" size="small" onClick={() => setWizardOpen(true)} disabled={order.refundableCents <= 0}>
-                  Issue Refund
-                </Button>
-              }
-            >
+            <Section title="Refunds">
               <Stack spacing={1}>
                 {order.refunds.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">No refunds on this order.</Typography>
@@ -156,9 +160,6 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
                     </Card>
                   ))
                 )}
-                <Typography variant="caption" color="text.secondary">
-                  Still refundable: {formatCents(order.refundableCents)}
-                </Typography>
               </Stack>
             </Section>
 
@@ -170,6 +171,22 @@ export default function OrderDetailDrawer({ orderId, onClose }: { orderId: strin
           </>
         ) : null}
       </Stack>
+
+      {order ? (
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ alignItems: "center", px: 3, py: 2, borderTop: 1, borderColor: "divider", flexShrink: 0, bgcolor: "background.paper" }}
+        >
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography variant="caption" color="text.secondary" component="div">Still refundable</Typography>
+            <Typography variant="body1" sx={{ fontWeight: 600 }}><Money cents={order.refundableCents} strong /></Typography>
+          </Box>
+          <Button variant="contained" onClick={() => setWizardOpen(true)} disabled={order.refundableCents <= 0} sx={{ minWidth: 180 }}>
+            {order.refundableCents <= 0 ? "Fully refunded" : "Issue Refund"}
+          </Button>
+        </Stack>
+      ) : null}
 
       {order ? <RefundWizard open={wizardOpen} order={order} onClose={() => setWizardOpen(false)} /> : null}
     </Drawer>

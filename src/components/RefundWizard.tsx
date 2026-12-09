@@ -25,6 +25,7 @@ import Typography from "@mui/material/Typography";
 import Divider from "@mui/material/Divider";
 import { useDemoSession, useToast } from "@/components/Providers";
 import { Money, Mono } from "@/components/common";
+import StatusChip from "@/components/StatusChip";
 import { api, refundLabel, type OrderDetail, type RefundDto } from "@/lib/api";
 import { AGENT_REFUND_LIMIT_CENTS, formatCents, parseUsdToCents } from "@/lib/currency";
 import { REFUND_REASONS } from "@/lib/refund-reasons";
@@ -219,13 +220,15 @@ export default function RefundWizard({ open, order, onClose }: { open: boolean; 
         {step === 2 ? (
           <Stack spacing={2} sx={{ pt: 1 }}>
             {limitAlert}
-            <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "140px 1fr", rowGap: 1, "& dt": { color: "text.secondary" }, "& dd": { m: 0 } }}>
+            <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "140px 1fr", rowGap: 1, "& dt": { color: "text.secondary" }, "& dd": { m: 0 }, p: 2, borderRadius: 1, bgcolor: "action.hover" }}>
               <dt>Order</dt><dd><Mono>{order.orderNumber}</Mono> · {order.customer.name}</dd>
               <dt>Amount</dt><dd><Money cents={Number.isNaN(amountCents) ? 0 : amountCents} strong /></dd>
               <dt>Reason</dt><dd>{reason}</dd>
               <dt>Items</dt>
               <dd>{order.items.filter((i) => getValues(`items.${i.id}.selected`)).map((i) => `${i.name} × ${getValues(`items.${i.id}.quantity`)}`).join(", ") || "None (credit)"}</dd>
               <dt>Note</dt><dd>{note || "—"}</dd>
+              <Box component="dt" sx={{ alignSelf: "center" }}>Resulting status</Box>
+              <dd><StatusChip status={overLimit ? "PENDING_APPROVAL" : "APPROVED"} /></dd>
             </Box>
             <Divider />
             <Typography variant="body2" color="text.secondary">

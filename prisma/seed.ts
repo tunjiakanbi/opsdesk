@@ -136,7 +136,8 @@ async function main() {
     const createdAt = new Date(NOW - r.hoursAgo * HOUR);
     const needsApproval = r.amountCents > 20000;
     const decided = r.status !== "PENDING_APPROVAL";
-    const approvedById = r.status === "APPROVED" || r.status === "PROCESSED" ? (needsApproval ? supervisor.id : null) : null;
+    // Whoever decided: the Supervisor for anything over the limit (approved or rejected), nobody for auto-approved refunds
+    const approvedById = decided && needsApproval ? supervisor.id : null;
     const refund = await prisma.refund.create({
       data: {
         orderId: r.order.id,

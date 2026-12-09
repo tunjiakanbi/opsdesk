@@ -58,34 +58,55 @@ export const MONO_FONT = "'Roboto Mono', ui-monospace, monospace";
 
 export function getTheme(mode: PaletteMode) {
   const t = tokens[mode];
+  const focusRing = { outline: `2px solid ${t.primary.main}`, outlineOffset: 2 };
   return createTheme({
     palette: { mode, ...t },
     spacing: 8,
-    shape: { borderRadius: 4 },
+    shape: { borderRadius: 8 },
     typography: {
       fontFamily: "Roboto, system-ui, sans-serif",
-      h1: { fontSize: 24, fontWeight: 700, lineHeight: "32px" },
+      h1: { fontSize: 24, fontWeight: 700, lineHeight: "32px", letterSpacing: -0.2 },
       h2: { fontSize: 18, fontWeight: 600, lineHeight: "28px" },
       h3: { fontSize: 16, fontWeight: 600, lineHeight: "24px" },
       body1: { fontSize: 14, lineHeight: "20px" },
       body2: { fontSize: 13, lineHeight: "18px" },
       caption: { fontSize: 12, lineHeight: "16px" },
+      overline: { fontSize: 11, fontWeight: 600, lineHeight: "16px", letterSpacing: "0.08em", textTransform: "uppercase" },
       button: { fontSize: 14, fontWeight: 500, textTransform: "none", letterSpacing: 0.1 },
     },
     components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          // One visible focus ring for keyboard users across the app (WCAG 2.2 focus appearance)
+          "*:focus-visible": focusRing,
+          ".MuiDataGrid-root .MuiDataGrid-cell:focus-visible, .MuiDataGrid-root .MuiDataGrid-columnHeader:focus-visible": {
+            outline: `2px solid ${t.primary.main}`, outlineOffset: -2,
+          },
+        },
+      },
       MuiTextField: { defaultProps: { size: "small" } },
       MuiSelect: { defaultProps: { size: "small" } },
       MuiFormControl: { defaultProps: { size: "small" } },
-      MuiButton: { defaultProps: { disableElevation: true } },
-      MuiPaper: { defaultProps: { elevation: 0 } },
-      MuiCard: { defaultProps: { variant: "outlined" }, styleOverrides: { root: { borderRadius: 8 } } },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: 8 } } },
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: { root: { borderRadius: 8 }, sizeMedium: { minHeight: 40 } },
+      },
+      MuiIconButton: { styleOverrides: { root: { borderRadius: 8 } } },
+      MuiToggleButton: { styleOverrides: { root: { borderRadius: 8, fontWeight: 500 } } },
+      MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: { outlined: { borderRadius: 12 } } },
+      MuiCard: { defaultProps: { variant: "outlined" }, styleOverrides: { root: { borderRadius: 12 } } },
+      MuiDialog: { styleOverrides: { paper: { borderRadius: 12 } } },
+      MuiAlert: { styleOverrides: { root: { borderRadius: 8 } } },
       MuiChip: { styleOverrides: { root: { fontWeight: 500 } } },
+      MuiTab: { styleOverrides: { root: { textTransform: "none", fontWeight: 500, minHeight: 44 } } },
+      MuiTabs: { styleOverrides: { root: { minHeight: 44 } } },
       MuiDataGrid: {
-        defaultProps: { density: "compact" },
+        defaultProps: { rowHeight: 44, columnHeaderHeight: 44 },
         styleOverrides: {
           root: { border: 0, fontSize: 13, "--DataGrid-containerBackground": t.background.paper },
-          columnHeaderTitle: { fontWeight: 500 },
+          columnHeaderTitle: {
+            fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: t.text.secondary,
+          },
           cell: { display: "flex", alignItems: "center" },
         },
       },
@@ -94,5 +115,7 @@ export function getTheme(mode: PaletteMode) {
   });
 }
 
-/** Class for right-aligned, tabular currency and IDs. */
-export const tabularSx = { fontFamily: MONO_FONT, fontVariantNumeric: "tabular-nums" } as const;
+/** Lining, tabular figures so amounts and IDs line up in columns. */
+export const tabularSx = { fontVariantNumeric: "tabular-nums" } as const;
+/** Monospace for SKUs and other codes where every character matters. */
+export const monoSx = { fontFamily: MONO_FONT, fontSize: "0.95em" } as const;

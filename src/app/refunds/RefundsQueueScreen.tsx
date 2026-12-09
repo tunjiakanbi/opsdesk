@@ -15,9 +15,14 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import TextField from "@mui/material/TextField";
 import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
+import TaskAltRounded from "@mui/icons-material/TaskAltRounded";
+import Tabs from "@mui/material/Tabs";
+import Tab from "@mui/material/Tab";
+import Box from "@mui/material/Box";
 import StatusChip from "@/components/StatusChip";
 import OrderDetailDrawer from "@/components/OrderDetailDrawer";
-import { ErrorAlert, Money, Mono, PageHeader, fmtDateTime } from "@/components/common";
+import { EmptyState, ErrorAlert, IdLink, Money, Mono, PageHeader, fmtDateTime } from "@/components/common";
+import { usePendingRefunds } from "@/lib/hooks";
 import { useDemoSession, useToast } from "@/components/Providers";
 import { api, refundLabel, type Paged, type RefundDto } from "@/lib/api";
 import { formatCents } from "@/lib/currency";
@@ -30,11 +35,16 @@ export default function RefundsQueueScreen() {
   const [rejecting, setRejecting] = useState<RefundDto | null>(null);
   const [comment, setComment] = useState("");
   const [openOrder, setOpenOrder] = useState<string | null>(null);
+  const [tab, setTab] = useState<"pending" | "all">("pending");
 
-  const { data, isFetching, error, refetch } = useQuery({
-    queryKey: ["refunds", "PENDING_APPROVAL"],
-    queryFn: () => api<Paged<RefundDto>>("/api/refunds?status=PENDING_APPROVAL"),
+  const pendingQuery = usePendingRefunds();
+  const allQuery = useQuery({
+    queryKey: ["refunds", "ALL"],
+    queryFn: () => api<Paged<RefundDto>>("/api/refunds"),
+    enabled: tab === "all",
   });
+  const { data, isFetching, error, refetch } = tab === "pending" ? pendingQuery : allQuery;
+  const pendingRows = pendingQuery.data?.rows ?? [];
 
   const decide = useMutation({
     mutationFn: ({ refund, decision, comment }: { refund: RefundDto; decision: "approve" | "reject"; comment?: string }) =>
@@ -54,38 +64,54 @@ export default function RefundsQueueScreen() {
   });
 
   const rows = data?.rows ?? [];
-  const totalPending = rows.reduce((s, r) => s + r.amountCents, 0);
+  const totalPending = pendingRows.reduce((s, r) => s + r.amountCents, 0);
 
   const columns: GridColDef<RefundDto>[] = [
-    { field: "number", headerName: "Refund ID", width: 110, renderCell: (p) => <Mono>{refundLabel(p.row.number)}</Mono> },
+    { field: "number", headerName: "Refund", width: 100, renderCell: (p) => <Mono>{refundLabel(p.row.number)}</Mono> },
     {
-      field: "orderNumber", headerName: "Order ID", width: 120,
+      field: "orderNumber", headerName: "Order", width: 110,
       renderCell: (p) => (
-        <Button size="small" sx={{ minWidth: 0, p: 0, fontFamily: "inherit" }} onClick={() => setOpenOrder(p.row.orderId)} aria-label={`Open order ${p.row.orderNumber}`}>
-          <Mono>{p.row.orderNumber}</Mono>
-        </Button>
+        <IdLink tabIndex={p.tabIndex} onClick={() => setOpenOrder(p.row.orderId)} label={`Open order ${p.row.orderNumber}`}>{p.row.orderNumber}</IdLink>
       ),
     },
-    { field: "customerName", headerName: "Customer", width: 150 },
-    { field: "requestedBy", headerName: "Requesting Agent", width: 150, valueGetter: (_v, row) => row.requestedBy.name },
+    { field: "customerName", headerName: "Customer", flex: 1, minWidth: 140 },
     {
-      field: "amountCents", headerName: "Amount", width: 130, align: "right", headerAlign: "right",
+      field: "amountCents", headerName: "Amount", width: 120, align: "right", headerAlign: "right",
       renderCell: (p) => (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-          {p.row.amountCents > 20000 ? (
+          {p.row.amountCents > 20000 && p.row.status === "PENDING_APPROVAL" ? (
             <Tooltip title="Over the $200.00 Agent limit"><WarningAmberRounded sx={{ fontSize: 16, color: "warning.main" }} aria-label="Over Agent limit" /></Tooltip>
           ) : null}
           <Money cents={p.row.amountCents} strong />
         </Stack>
       ),
     },
-    { field: "reason", headerName: "Reason", flex: 1, minWidth: 160 },
-    { field: "createdAt", headerName: "Requested", width: 170, valueFormatter: (v: string) => fmtDateTime(v) },
+    {
+      field: "reason", headerName: "Reason", flex: 1, minWidth: 150,
+      renderCell: (p) => <Typography variant="body2" noWrap title={p.row.note ? `${p.row.reason}: ${p.row.note}` : p.row.reason}>{p.row.reason}</Typography>,
+    },
+    {
+      field: "createdAt", headerName: "Requested", width: 160,
+      renderCell: (p) => (
+        <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
+          <Typography variant="body2" noWrap>{fmtDateTime(p.row.createdAt)}</Typography>
+          <Typography variant="caption" color="text.secondary" noWrap component="div">by {p.row.requestedBy.name}</Typography>
+        </Box>
+      ),
+    },
     { field: "status", headerName: "Status", width: 160, renderCell: (p) => <StatusChip status={p.row.status} /> },
+    ...(tab === "all"
+      ? [{
+          field: "approvedBy", headerName: "Decided by", width: 140,
+          valueGetter: (_v: unknown, row: RefundDto) =>
+            row.approvedBy?.name ?? (row.status === "APPROVED" || row.status === "PROCESSED" ? "Auto (within limit)" : "—"),
+        } satisfies GridColDef<RefundDto>]
+      : []),
+    ...(tab === "pending" ? [
     {
       field: "actions", headerName: "Actions", width: 190, sortable: false, align: "right", headerAlign: "right",
       renderCell: (p) =>
-        isSupervisor ? (
+        p.row.status !== "PENDING_APPROVAL" ? null : isSupervisor ? (
           <Stack direction="row" spacing={1}>
             <Button size="small" variant="contained" color="success" disabled={decide.isPending}
               onClick={() => decide.mutate({ refund: p.row, decision: "approve" })} aria-label={`Approve ${refundLabel(p.row.number)}`}>
@@ -99,14 +125,14 @@ export default function RefundsQueueScreen() {
         ) : (
           <Typography variant="caption" color="text.secondary">Awaiting Supervisor</Typography>
         ),
-    },
+    } satisfies GridColDef<RefundDto>] : []),
   ];
 
   return (
     <>
       <PageHeader
         title="Refunds Queue"
-        subtitle={data ? `${rows.length} refunds awaiting approval · ${formatCents(totalPending)} total · Agent limit $200.00` : " "}
+        subtitle={pendingQuery.data ? `${pendingRows.length} awaiting approval · ${formatCents(totalPending)} total · Agent limit $200.00` : " "}
       />
       {!isSupervisor ? (
         <Alert severity="info" sx={{ mb: 2 }}>
@@ -114,9 +140,15 @@ export default function RefundsQueueScreen() {
         </Alert>
       ) : null}
       {error ? <ErrorAlert error={error} onRetry={() => refetch()} /> : null}
-      <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+      <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+        <Box sx={{ px: 2, borderBottom: 1, borderColor: "divider" }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} aria-label="Refund views">
+            <Tab value="pending" label={`Pending approval${pendingQuery.data ? ` (${pendingRows.length})` : ""}`} />
+            <Tab value="all" label="All refunds" />
+          </Tabs>
+        </Box>
         <DataGrid
-          aria-label="Refunds awaiting approval"
+          aria-label={tab === "pending" ? "Refunds awaiting approval" : "All refunds"}
           rows={rows}
           columns={columns}
           loading={isFetching && !data}
@@ -125,8 +157,21 @@ export default function RefundsQueueScreen() {
           autoHeight
           hideFooter={rows.length <= 25}
           slotProps={{ loadingOverlay: { variant: "skeleton", noRowsVariant: "skeleton" } }}
-          localeText={{ noRowsLabel: "Nothing waiting. All refunds over $200.00 have been reviewed." }}
-          sx={{ "& .MuiDataGrid-row": { boxShadow: (t) => `inset 3px 0 0 ${t.palette.warning.main}` } }}
+          rowHeight={56}
+          getRowClassName={(p) => (p.row.status === "PENDING_APPROVAL" ? "row-pending" : "")}
+          slots={{
+            noRowsOverlay: () => (
+              <EmptyState
+                icon={<TaskAltRounded />}
+                title={tab === "pending" ? "Nothing waiting for approval" : "No refunds yet"}
+                body={tab === "pending" ? "Every refund over $200.00 has been reviewed. New requests from Agents appear here." : undefined}
+              />
+            ),
+          }}
+          sx={{
+            "--DataGrid-overlayHeight": "240px",
+            "& .row-pending": { boxShadow: (t) => `inset 3px 0 0 ${t.palette.warning.main}` },
+          }}
         />
       </Paper>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>

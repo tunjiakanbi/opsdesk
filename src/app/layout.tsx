@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
+import "@fontsource/roboto/600.css";
 import "@fontsource/roboto/700.css";
 import "@fontsource/roboto-mono/400.css";
-import "@fontsource/roboto-mono/500.css";
 import Providers from "@/components/Providers";
 import AppShell from "@/components/AppShell";
 

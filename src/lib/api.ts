@@ -34,9 +34,17 @@ export interface OrderRow {
   id: string;
   orderNumber: string;
   customerName: string;
+  customerEmail: string;
   status: OrderStatus;
   createdAt: string;
   totalCents: number;
+  itemCount: number;
+  /** Refunds that were not rejected. */
+  refundCount: number;
+  rejectedRefunds: number;
+  /** Approved, processed and pending refunds (rejected ones excluded). */
+  refundedCents: number;
+  pendingRefunds: number;
 }
 export interface Paged<T> {
   rows: T[];

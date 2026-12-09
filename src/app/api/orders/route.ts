@@ -48,7 +48,11 @@ export const GET = handler(async (request: Request) => {
       orderBy: { [sort]: order },
       skip: page * pageSize,
       take: pageSize,
-      include: { customer: { select: { name: true } } },
+      include: {
+        customer: { select: { name: true, email: true } },
+        _count: { select: { items: true } },
+        refunds: { select: { amountCents: true, status: true } },
+      },
     }),
   ]);
 
@@ -58,7 +62,13 @@ export const GET = handler(async (request: Request) => {
       id: o.id,
       orderNumber: o.orderNumber,
       customerName: o.customer.name,
+      customerEmail: o.customer.email,
       status: o.status,
+      itemCount: o._count.items,
+      refundCount: o.refunds.filter((r) => r.status !== "REJECTED").length,
+      rejectedRefunds: o.refunds.filter((r) => r.status === "REJECTED").length,
+      refundedCents: o.refunds.filter((r) => r.status !== "REJECTED").reduce((s, r) => s + r.amountCents, 0),
+      pendingRefunds: o.refunds.filter((r) => r.status === "PENDING_APPROVAL").length,
       createdAt: o.createdAt.toISOString(),
       totalCents: o.totalCents,
     })),

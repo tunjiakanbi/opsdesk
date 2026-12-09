@@ -1700,6 +1700,7 @@
   }
   async function main() {
     await step("Loading fonts", loadFonts);
+    await figma.loadAllPagesAsync();
     const old = figma.root.children.filter((p) => PAGES.includes(p.name) || p.children.length === 0 && /^Page \d+$/.test(p.name));
     const pages = PAGES.map((name) => {
       const p = figma.createPage();

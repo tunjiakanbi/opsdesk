@@ -15,6 +15,7 @@ async function step(label: string, fn: () => Promise<void>): Promise<void> {
 
 async function main(): Promise<void> {
   await step('Loading fonts', loadFonts)
+  await figma.loadAllPagesAsync()
 
   // Fresh pages; old OpsDesk pages and the empty default page are removed afterwards.
   const old = figma.root.children.filter((p) => PAGES.includes(p.name) || (p.children.length === 0 && /^Page \d+$/.test(p.name)))

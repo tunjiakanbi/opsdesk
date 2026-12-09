@@ -1,0 +1,15 @@
+{
+  "name": "opsdesk-figma-plugin",
+  "version": "0.1.0",
+  "description": "Generates the OpsDesk Figma prototype",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "build": "tsc -p . && esbuild src/main.ts --bundle --format=iife --target=es2017 --outfile=code.js"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}

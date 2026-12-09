@@ -1,0 +1,138 @@
+// OpsDesk data model. Money is stored as integer cents everywhere.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  AGENT
+  SUPERVISOR
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum RefundStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      Role
+  createdAt DateTime @default(now())
+
+  refundsRequested Refund[]      @relation("RefundRequestedBy")
+  refundsApproved  Refund[]      @relation("RefundApprovedBy")
+  notes            SupportNote[]
+  auditLogs        AuditLog[]
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String
+  createdAt DateTime @default(now())
+
+  orders Order[]
+  notes  SupportNote[]
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  orderNumber String      @unique
+  customerId  String
+  status      OrderStatus @default(PENDING)
+  totalCents  Int
+  createdAt   DateTime    @default(now())
+
+  customer Customer      @relation(fields: [customerId], references: [id])
+  items    OrderItem[]
+  refunds  Refund[]
+  notes    SupportNote[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([customerId])
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  orderId        String
+  sku            String
+  name           String
+  quantity       Int
+  unitPriceCents Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model Refund {
+  id            String       @id @default(cuid())
+  // Human-friendly sequence shown as RF-0001 in the UI
+  number        Int          @unique @default(autoincrement())
+  orderId       String
+  requestedById String
+  approvedById  String?
+  amountCents   Int
+  reason        String
+  note          String       @default("")
+  status        RefundStatus
+  createdAt     DateTime     @default(now())
+
+  order       Order @relation(fields: [orderId], references: [id])
+  requestedBy User  @relation("RefundRequestedBy", fields: [requestedById], references: [id])
+  approvedBy  User? @relation("RefundApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([status])
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model SupportNote {
+  id         String   @id @default(cuid())
+  customerId String
+  orderId    String?
+  authorId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id])
+  author   User     @relation(fields: [authorId], references: [id])
+
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String // e.g. REFUND_REQUESTED, REFUND_APPROVED
+  entityType String // e.g. Refund, Order, SupportNote
+  entityId   String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}

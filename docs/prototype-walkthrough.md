@@ -10,8 +10,8 @@ The walkthrough takes about 10 minutes and covers four short flows. They all cen
 
 ## Before you start
 
-1. Open the prototype link. It opens in Figma's presentation view in your browser or the Figma app. You don't need to sign in to view it.
-2. Make the screen fit your window: click the **Options** button (sliders icon, top right) and choose **Fit width and height**. The screens are designed for a 1440 × 900 desktop.
+1. Open the [prototype link](https://www.figma.com/proto/G85oQFW3hbcKj5eL4d21x7/OpsDesk-%E2%80%94-Prototype?node-id=1-11212&starting-point-node-id=1%3A11212&scaling=min-zoom&show-proto-sidebar=1). It opens in Figma's presentation view in your browser or the Figma app. You don't need to sign in to view it.
+2. If the screen doesn't fit your window, click the **Options** button (sliders icon, top right) and choose **Fit width and height**. The screens are designed for a 1440 × 900 desktop.
 3. Pick a flow from the **Flows** list on the left (Flow A, B, C or D). If the list is hidden, click the panel icon at the top left.
 4. Click where the steps below tell you to. Not sure what's clickable? Click any empty area and the clickable spots flash blue.
 5. To start a flow again, press **R** or click **Restart** at the bottom right.

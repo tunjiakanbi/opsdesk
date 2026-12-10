@@ -3,7 +3,23 @@
   "id": "opsdesk-prototype-generator",
   "api": "1.0.0",
   "main": "code.js",
-  "editorType": ["figma"],
+  "editorType": [
+    "figma"
+  ],
   "documentAccess": "dynamic-page",
-  "networkAccess": { "allowedDomains": ["none"] }
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  },
+  "menu": [
+    {
+      "name": "Build full prototype",
+      "command": "build"
+    },
+    {
+      "name": "Add sign-in screens",
+      "command": "sign-in"
+    }
+  ]
 }

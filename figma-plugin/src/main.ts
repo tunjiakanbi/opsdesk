@@ -4,6 +4,7 @@ import { cleanupTokens, buildTokens, renderTokensPage } from './tokens'
 import { buildComponents } from './components'
 import { buildCoreScreens } from './screens'
 import { buildPrototype } from './prototype'
+import { addSignInScreens } from './signin'
 
 const PAGES = ['01 Theme & Tokens', '02 UI Components', '03 Core Screens', '04 Interactive Prototype']
 
@@ -40,7 +41,13 @@ async function main(): Promise<void> {
   figma.closePlugin('OpsDesk prototype built ✓')
 }
 
-main().catch((e: unknown) => {
+async function signIn(): Promise<void> {
+  await step('Loading fonts', loadFonts)
+  await step('Adding sign-in screens', addSignInScreens)
+  figma.closePlugin('Sign-in screens added ✓')
+}
+
+;(figma.command === 'sign-in' ? signIn() : main()).catch((e: unknown) => {
   const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)
   console.error('[OpsDesk] failed:', msg)
   figma.closePlugin(`OpsDesk build failed: ${e instanceof Error ? e.message : String(e)}`)

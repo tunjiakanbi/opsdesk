@@ -4,7 +4,7 @@
 
 OpsDesk is an internal dashboard for support and operations staff to manage orders, customers, refunds, support notes and an audit log. This is a clickable Figma prototype, not working software: nothing you type is saved, and only the actions described below respond to clicks. (The working app is at [opsdesk-roan.vercel.app](https://opsdesk-roan.vercel.app).)
 
-The walkthrough takes about 10 minutes and covers four short flows. They all centre on one business rule:
+The walkthrough takes about 12 minutes and covers five short flows. They all centre on one business rule:
 
 > **Agents can issue refunds up to $200.00 on their own. Anything over $200.00 goes to a Supervisor for approval.**
 
@@ -12,7 +12,7 @@ The walkthrough takes about 10 minutes and covers four short flows. They all cen
 
 1. Open the [prototype link](https://www.figma.com/proto/G85oQFW3hbcKj5eL4d21x7/OpsDesk-%E2%80%94-Prototype?node-id=1-11212&starting-point-node-id=1%3A11212&scaling=min-zoom&show-proto-sidebar=1). It opens in Figma's presentation view in your browser or the Figma app. You don't need to sign in to view it.
 2. If the screen doesn't fit your window, click the **Options** button (sliders icon, top right) and choose **Fit width and height**. The screens are designed for a 1440 × 900 desktop.
-3. Pick a flow from the **Flows** list on the left (Flow A, B, C or D). If the list is hidden, click the panel icon at the top left.
+3. Pick a flow from the **Flows** list on the left (Flow 0, A, B, C or D). If the list is hidden, click the panel icon at the top left.
 4. Click where the steps below tell you to. Not sure what's clickable? Click any empty area and the clickable spots flash blue.
 5. To start a flow again, press **R** or click **Restart** at the bottom right.
 
@@ -28,6 +28,19 @@ The prototype has two roles. The **Viewing as** switch in the top bar shows whic
 | Supervisor | Daniel Brooks | Everything an Agent can do, plus approve or reject refunds over $200.00 |
 
 Most flows use the same order: **ORD-10427** for **Sarah Chen**, total **$312.40** (an office chair, a monitor arm and a docking station). All names, emails and amounts are made up.
+
+## Flow 0: Sign in and sign out
+
+You arrive at OpsDesk signed out, sign in as Maya, then sign out again.
+
+1. Pick **Flow 0 — Sign In & Sign Out**. The sign-in screen offers two demo accounts, **Maya Patel (Agent)** and **Daniel Brooks (Supervisor)**, and an email and password form below them.
+2. Click **Sign in** (Maya's email is already filled in), or click Maya's card. You land on the **Orders** list as Maya. Clicking Daniel's card instead takes you to Orders as the Supervisor.
+3. Click **Maya Patel** at the top right. A menu opens with her email, her $200.00 refund limit, **Switch to Daniel Brooks (Supervisor)** and **Sign out**.
+4. Click **Sign out**. You're back on the sign-in screen.
+
+The wrong-password state of the sign-in screen is on the **03 Core Screens** page.
+
+**What to notice:** is it clear which account to pick, and what each one is allowed to do?
 
 ## Flow A: Look up an order and add a support note
 
@@ -87,12 +100,16 @@ The left menu works on every screen except when a panel or form is open. Worth a
 - **Audit Log:** a read-only history of who did what, for either role.
 - **Closing panels:** close an order or customer panel with the **×** at its top right, or by clicking the dimmed area beside it.
 
+## Trying the working app
+
+The same screens are built and running at [opsdesk-roan.vercel.app](https://opsdesk-roan.vercel.app), with real data that changes when you act on it. Sign in with one click as Maya or Daniel, or with `maya.patel@opsdesk.dev` and the password `opsdesk-demo`. Flows B, C and D work there end to end, and the Audit Log records what you did. It's a shared demo, so you may also see other visitors' refunds.
+
 ## What doesn't work yet
 
 Because this is a prototype, some things look real but don't respond:
 
 - You can't type in search boxes, filters or form fields. The prototype fills in sample values for you.
-- Only the actions in Flows A–D change anything. Other rows, **Reject**, **Export CSV**, page controls and **Add customer** do nothing.
+- Only the actions in Flows 0–D change anything. Other rows, **Reject**, **Export CSV**, page controls and **Add customer** do nothing.
 - Each flow shows one path with fixed data. Doing something in one flow doesn't carry into another, and restarting resets everything.
 - It's designed for desktop only. There are no mobile or tablet layouts yet.
 

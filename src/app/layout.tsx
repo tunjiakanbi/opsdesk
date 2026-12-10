@@ -5,7 +5,6 @@ import "@fontsource/roboto/600.css";
 import "@fontsource/roboto/700.css";
 import "@fontsource/roboto-mono/400.css";
 import Providers from "@/components/Providers";
-import AppShell from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "OpsDesk",
@@ -16,9 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <Providers>
-          <AppShell>{children}</AppShell>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

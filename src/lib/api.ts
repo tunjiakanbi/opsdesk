@@ -4,13 +4,6 @@ export type Role = "AGENT" | "SUPERVISOR";
 export type OrderStatus = "PENDING" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 export type RefundStatus = "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "PROCESSED";
 
-// Demo-only identity: the role switcher decides which seeded user is acting.
-// The server looks that user up and applies business rules from the database record.
-let activeRole: Role = "AGENT";
-export function setActiveRole(role: Role) {
-  activeRole = role;
-}
-
 export class ApiError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -20,9 +13,16 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { "Content-Type": "application/json", "x-opsdesk-role": activeRole, ...(init?.headers ?? {}) },
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   const body = await res.json().catch(() => ({}));
+  // Session ended (expired, or signed out in another tab): back to sign-in, then return here.
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/api/auth/")) {
+    const here = `${window.location.pathname}${window.location.search}`;
+    // A full page load on purpose: it drops every cached query and state from the previous session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/sign-in?next=${encodeURIComponent(here)}`);
+  }
   if (!res.ok) throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
   return body as T;
 }
@@ -30,6 +30,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export const refundLabel = (n: number) => `RF-${String(n).padStart(4, "0")}`;
 
 // ---------- Response shapes ----------
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
 export interface OrderRow {
   id: string;
   orderNumber: string;

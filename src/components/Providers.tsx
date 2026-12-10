@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
@@ -10,15 +10,35 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getTheme } from "@/theme/theme";
-import { setActiveRole, type Role } from "@/lib/api";
+import { ApiError, api, type Role } from "@/lib/api";
+import { WHO_COOKIE, decodeJson, type WhoCookie } from "@/lib/session";
 
-// ---------- Demo session: active role + light/dark mode ----------
+// ---------- Session (signed-in user) + light/dark mode ----------
 type Mode = "light" | "dark";
 interface DemoSession {
+  /** The signed-in user, for display. Null until the browser has read it (and while signed out). */
+  user: WhoCookie | null;
   role: Role;
-  setRole: (r: Role) => void;
+  /** Signs in as the other demo account (the "Viewing as" switch). */
+  switchTo: (r: Role) => Promise<void>;
+  signOut: () => Promise<void>;
   mode: Mode;
   toggleMode: () => void;
+}
+
+// The display-only cookie the server sets at sign-in. It is never used for permissions.
+const SESSION_EVENT = "opsdesk:session";
+function readWho(): string {
+  const prefix = `${WHO_COOKIE}=`;
+  return document.cookie.split("; ").find((c) => c.startsWith(prefix))?.slice(prefix.length) ?? "";
+}
+function subscribeWho(onChange: () => void) {
+  window.addEventListener(SESSION_EVENT, onChange);
+  window.addEventListener("focus", onChange);
+  return () => {
+    window.removeEventListener(SESSION_EVENT, onChange);
+    window.removeEventListener("focus", onChange);
+  };
 }
 const SessionContext = createContext<DemoSession | null>(null);
 
@@ -44,33 +64,36 @@ function readStored<T extends string>(key: string, allowed: readonly T[], fallba
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } } }),
+    () => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: false, retry: (n, err) => n < 1 && !(err instanceof ApiError && err.status === 401) } } }),
   );
-  const [role, setRoleState] = useState<Role>("AGENT");
   const [mode, setMode] = useState<Mode>("light");
   const [toast, setToast] = useState<Toast | null>(null);
+  const rawWho = useSyncExternalStore(subscribeWho, readWho, () => "");
+  const user = useMemo(() => (rawWho ? decodeJson<WhoCookie>(rawWho) : null), [rawWho]);
+  const role: Role = user?.role ?? "AGENT";
 
-  // Restore saved preferences after hydration (server always renders Agent + light).
+  // Restore the saved colour mode after hydration (the server always renders light).
   useEffect(() => {
-    const savedRole = readStored<Role>("opsdesk.role", ["AGENT", "SUPERVISOR"], "AGENT");
-    const savedMode = readStored<Mode>("opsdesk.mode", ["light", "dark"], "light");
-    setActiveRole(savedRole);
-    /* eslint-disable react-hooks/set-state-in-effect -- syncing from localStorage after hydration */
-    setRoleState(savedRole);
-    setMode(savedMode);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing from localStorage after hydration
+    setMode(readStored<Mode>("opsdesk.mode", ["light", "dark"], "light"));
   }, []);
 
-  const setRole = useCallback(
-    (r: Role) => {
-      setActiveRole(r);
-      setRoleState(r);
-      try { window.localStorage.setItem("opsdesk.role", r); } catch {}
-      // Data such as the refunds queue depends on who is acting
-      queryClient.invalidateQueries();
+  const switchTo = useCallback(
+    async (r: Role) => {
+      await api("/api/auth/sign-in", { method: "POST", body: JSON.stringify({ role: r }) });
+      window.dispatchEvent(new Event(SESSION_EVENT));
+      // Everything cached belonged to the previous user
+      await queryClient.resetQueries();
     },
     [queryClient],
   );
+  const signOut = useCallback(async () => {
+    await api("/api/auth/sign-out", { method: "POST" }).catch(() => undefined);
+    queryClient.clear();
+    // A full page load on purpose: it drops every cached query and state from the previous session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/sign-in");
+  }, [queryClient]);
   const toggleMode = useCallback(() => {
     setMode((m) => {
       const next = m === "light" ? "dark" : "light";
@@ -79,7 +102,7 @@ export default function Providers({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const session = useMemo(() => ({ role, setRole, mode, toggleMode }), [role, setRole, mode, toggleMode]);
+  const session = useMemo(() => ({ user, role, switchTo, signOut, mode, toggleMode }), [user, role, switchTo, signOut, mode, toggleMode]);
   const theme = useMemo(() => getTheme(mode), [mode]);
   const showToast = useCallback((message: string, severity: AlertColor = "success") => setToast({ message, severity }), []);
 

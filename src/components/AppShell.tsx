@@ -31,8 +31,16 @@ import MenuRounded from "@mui/icons-material/MenuRounded";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
 import ShieldOutlined from "@mui/icons-material/ShieldOutlined";
-import { useDemoSession } from "@/components/Providers";
+import LogoutRounded from "@mui/icons-material/LogoutRounded";
+import SwapHorizRounded from "@mui/icons-material/SwapHorizRounded";
+import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
+import ButtonBase from "@mui/material/ButtonBase";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Divider from "@mui/material/Divider";
+import { useDemoSession, useToast } from "@/components/Providers";
 import { usePendingRefunds } from "@/lib/hooks";
+import LogoMark from "@/components/LogoMark";
 import type { Role } from "@/lib/api";
 
 export const SIDEBAR_WIDTH = 248;
@@ -95,40 +103,6 @@ const USERS: Record<
     limit: "No refund limit · approves queue",
   },
 };
-
-/** The OpsDesk mark: a stacked-layers glyph on a rounded primary tile. */
-function LogoMark() {
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        width: 32,
-        height: 32,
-        borderRadius: "8px",
-        bgcolor: "primary.main",
-        color: "primary.contrastText",
-        display: "grid",
-        placeItems: "center",
-        flexShrink: 0,
-      }}
-    >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" />
-        <path d="m3 12 9 4.5 9-4.5" />
-        <path d="m3 16.5 9 4.5 9-4.5" />
-      </svg>
-    </Box>
-  );
-}
 
 function ActiveNavList({ onNavigate }: { onNavigate?: () => void }) {
   return <NavList pathname={usePathname()} onNavigate={onNavigate} />;
@@ -408,10 +382,89 @@ function SearchField({
   );
 }
 
+const OTHER: Record<Role, Role> = { AGENT: "SUPERVISOR", SUPERVISOR: "AGENT" };
+
+/** Avatar button in the App Bar: who is signed in, switch account, sign out. */
+function UserMenu({ onSwitch, busy }: { onSwitch: (r: Role) => void; busy: boolean }) {
+  const { user, role, signOut } = useDemoSession();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const fallback = USERS[role];
+  const name = user?.name ?? fallback.name;
+  const other = USERS[OTHER[role]];
+  const initials = name.split(" ").map((p) => p[0]).join("").slice(0, 2);
+
+  return (
+    <>
+      <ButtonBase
+        onClick={(e) => setAnchor(e.currentTarget)}
+        aria-haspopup="menu"
+        aria-expanded={anchor ? "true" : undefined}
+        aria-label={`Account menu for ${name}`}
+        sx={{ borderRadius: 2, px: 0.75, py: 0.5, gap: 1, "&:hover": { bgcolor: "action.hover" } }}
+      >
+        <Avatar sx={{ width: 32, height: 32, fontSize: 12, fontWeight: 600, bgcolor: "status.primary.bg", color: "status.primary.text" }}>
+          {initials}
+        </Avatar>
+        <Box sx={{ lineHeight: 1, display: { xs: "none", sm: "block" }, textAlign: "left" }}>
+          <Typography variant="body1" sx={{ fontWeight: 500 }}>{name}</Typography>
+          <Typography variant="caption" color="text.secondary">{fallback.label}</Typography>
+        </Box>
+        <KeyboardArrowDownRounded fontSize="small" sx={{ color: "text.secondary", display: { xs: "none", sm: "block" } }} />
+      </ButtonBase>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { variant: "outlined", sx: { mt: 1, width: 300, borderRadius: 3, boxShadow: 3 } } }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 2, py: 1.5 }}>
+          <Avatar sx={{ width: 40, height: 40, fontSize: 14, fontWeight: 600, bgcolor: "status.primary.bg", color: "status.primary.text" }}>
+            {initials}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body1" sx={{ fontWeight: 600 }}>{name}</Typography>
+            <Typography variant="caption" color="text.secondary" noWrap component="div">{user?.email ?? ""}</Typography>
+          </Box>
+        </Stack>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1, bgcolor: "action.hover" }}>
+          <ShieldOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
+          <Typography variant="caption" color="text.secondary">{fallback.label} · {fallback.limit}</Typography>
+        </Stack>
+        <Divider sx={{ my: "0 !important" }} />
+        <MenuItem disabled={busy} onClick={() => { setAnchor(null); onSwitch(OTHER[role]); }} sx={{ py: 1.25 }}>
+          <ListItemIcon><SwapHorizRounded fontSize="small" /></ListItemIcon>
+          Switch to {other.name} ({other.label})
+        </MenuItem>
+        <MenuItem onClick={() => { setAnchor(null); void signOut(); }} sx={{ py: 1.25 }}>
+          <ListItemIcon><LogoutRounded fontSize="small" /></ListItemIcon>
+          Sign out
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { role, setRole, mode, toggleMode } = useDemoSession();
+  const { role, switchTo, mode, toggleMode } = useDemoSession();
+  const toast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const user = USERS[role];
+  const [switching, setSwitching] = useState(false);
+
+  // Switching role signs in as the other demo account: a real new session, not a client-side flag.
+  const switchRole = async (next: Role) => {
+    if (next === role || switching) return;
+    setSwitching(true);
+    try {
+      await switchTo(next);
+      toast(`Signed in as ${USERS[next].name} (${USERS[next].label})`, "info");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't switch account", "error");
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
@@ -502,7 +555,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 color="primary"
                 value={role}
                 aria-label="Viewing as"
-                onChange={(_, value: Role | null) => value && setRole(value)}
+                disabled={switching}
+                onChange={(_, value: Role | null) => value && void switchRole(value)}
                 sx={{
                   "& .MuiToggleButton-root": { px: 1.5, py: 0.5, height: 32 },
                 }}
@@ -533,28 +587,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 )}
               </IconButton>
             </Tooltip>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Avatar
-                sx={{
-                  width: 32,
-                  height: 32,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  bgcolor: "status.primary.bg",
-                  color: "status.primary.text",
-                }}
-              >
-                {user.initials}
-              </Avatar>
-              <Box sx={{ lineHeight: 1, display: { xs: "none", sm: "block" } }}>
-                <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                  {user.name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {user.label}
-                </Typography>
-              </Box>
-            </Stack>
+            <UserMenu onSwitch={(r) => void switchRole(r)} busy={switching} />
           </Toolbar>
         </AppBar>
         <Box

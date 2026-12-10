@@ -3,7 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import type { Role } from "@/generated/prisma/enums";
+import { SESSION_COOKIE, readCookie, verifySession } from "@/lib/session";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -29,14 +29,14 @@ export function handler<A extends unknown[]>(fn: (...args: A) => Promise<Respons
 }
 
 /**
- * Demo identity. There is no login: the role switcher sends x-opsdesk-role and we act as the
- * seeded user with that role. Every permission check uses the user's role from the database.
+ * The signed-in user, from the signed session cookie. Every permission check uses this user's role
+ * as stored in the database, never anything the browser sends.
  */
 export async function getActor(request: Request) {
-  const header = request.headers.get("x-opsdesk-role");
-  const role: Role = header === "SUPERVISOR" ? "SUPERVISOR" : "AGENT";
-  const user = await prisma.user.findFirst({ where: { role }, orderBy: { createdAt: "asc" } });
-  if (!user) throw new HttpError(500, "No demo users found. Run `npx prisma db seed`.");
+  const session = await verifySession(readCookie(request.headers.get("cookie"), SESSION_COOKIE));
+  if (!session) throw new HttpError(401, "Your session has ended. Sign in again.");
+  const user = await prisma.user.findUnique({ where: { id: session.uid } });
+  if (!user) throw new HttpError(401, "Your account was not found. Sign in again.");
   return user;
 }
 

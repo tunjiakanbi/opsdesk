@@ -1982,7 +1982,8 @@
     await hotspot(U1, byName(U1, "ClickAway"), A1, DISSOLVE(150));
     await hotspot(U1, byName(U1, "Menu/Switch"), D2);
     await hotspot(U1, byName(U1, "Menu/SignOut"), S1, SMART(250));
-    const flows = proto.flowStartingPoints.filter((f) => f.nodeId !== S1.id && !f.name.startsWith("Flow 0"));
+    const mineIds = /* @__PURE__ */ new Set([S1.id, S2.id, U1.id]);
+    const flows = proto.flowStartingPoints.filter((f) => !mineIds.has(f.nodeId) && !f.name.startsWith("Flow 0"));
     proto.flowStartingPoints = [{ nodeId: S1.id, name: NEW_ROW }, ...flows];
     figma.viewport.scrollAndZoomIntoView([label, S1, S2, U1]);
   }
